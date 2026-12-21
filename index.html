@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Free Voice Studio</title>
+<style>
+* { box-sizing: border-box; }
+body { margin:0; padding:20px; background:#101827; color:white; font-family:Arial,sans-serif; }
+.container { max-width:520px; margin:30px auto; padding:24px; background:#1e293b; border-radius:18px; }
+h1 { text-align:center; color:#ff7135; }
+.subtitle { text-align:center; color:#cbd5e1; }
+label { display:block; margin:16px 0 7px; }
+textarea,select { width:100%; padding:13px; border:0; border-radius:10px; font-size:16px; background:white; color:#111827; }
+textarea { min-height:150px; resize:vertical; }
+button { width:100%; padding:13px; margin-top:9px; border:0; border-radius:10px; background:#ff5a16; color:white; font-size:16px; font-weight:bold; }
+button.secondary { background:#334155; }
+button:disabled { opacity:.55; }
+input[type=range] { width:100%; }
+#status { text-align:center; color:#fdba74; min-height:22px; }
+.note { color:#cbd5e1; font-size:12px; line-height:1.5; }
+</style>
+</head>
+<body>
+<main class="container">
+  <h1>🎙️ Free Voice Studio</h1>
+  <p class="subtitle">Free Hindi &amp; English text-to-speech</p>
+
+  <label for="text">Your text</label>
+  <textarea id="text" maxlength="5000" placeholder="Type or paste Hindi or English text here..."></textarea>
+
+  <label for="voice">Select device voice</label>
+  <select id="voice"><option value="">Loading available voices...</option></select>
+
+  <label for="speed">Speaking speed: <span id="speedValue">1.0</span></label>
+  <input id="speed" type="range" min="0.6" max="1.5" step="0.1" value="1">
+
+  <label for="pitch">Voice pitch: <span id="pitchValue">1.0</span></label>
+  <input id="pitch" type="range" min="0.7" max="1.3" step="0.1" value="1">
+
+  <button id="playButton" type="button">▶ Play voice</button>
+  <button id="pauseButton" class="secondary" type="button">⏸ Pause</button>
+  <button id="resumeButton" class="secondary" type="button">▶ Resume</button>
+  <button id="stopButton" class="secondary" type="button">■ Stop</button>
+
+  <p id="status" role="status" aria-live="polite">Ready.</p>
+  <p class="note">This free version uses voices supplied by your browser or device. Voice availability and quality depend on your phone and installed text-to-speech languages. It does not create or download an MP3 file.</p>
+</main>
+
+<script>
+"use strict";
+
+const textBox = document.getElementById("text");
+const voiceSelect = document.getElementById("voice");
+const speed = document.getElementById("speed");
+const pitch = document.getElementById("pitch");
+const statusText = document.getElementById("status");
+
+let availableVoices = [];
+
+function loadVoices() {
+  if (!("speechSynthesis" in window)) {
+    statusText.textContent = "Speech is not supported in this browser.";
+    voiceSelect.innerHTML = '<option value="">Not supported</option>';
+    return;
+  }
+
+  availableVoices = window.speechSynthesis.getVoices();
+  voiceSelect.innerHTML = "";
+
+  if (availableVoices.length === 0) {
+    voiceSelect.innerHTML = '<option value="">No voices found</option>';
+    statusText.textContent = "No voices found yet. Check device text-to-speech settings.";
+    return;
+  }
+
+  availableVoices.forEach((voice, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = `${voice.name} (${voice.lang})`;
+    voiceSelect.appendChild(option);
+  });
+
+  const hindiIndex = availableVoices.findIndex(v => v.lang.toLowerCase().startsWith("hi"));
+  if (hindiIndex >= 0) voiceSelect.value = String(hindiIndex);
+
+  statusText.textContent = `${availableVoices.length} voice(s) available.`;
+}
+
+function speakText() {
+  const text = textBox.value.trim();
+  if (!text) {
+    statusText.textContent = "Please enter some text first.";
+    return;
+  }
+
+  if (!("speechSynthesis" in window)) {
+    statusText.textContent = "Your browser does not support speech.";
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  const selectedIndex = Number(voiceSelect.value);
+  const selectedVoice = availableVoices[selectedIndex];
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+    utterance.lang = selectedVoice.lang;
+  } else {
+    utterance.lang = "hi-IN";
+  }
+
+  utterance.rate = Number(speed.value);
+  utterance.pitch = Number(pitch.value);
+
+  utterance.onstart = () => statusText.textContent = "Speaking...";
+  utterance.onend = () => statusText.textContent = "Finished.";
+  utterance.onerror = (event) => statusText.textContent = `Playback error: ${event.error}`;
+
+  window.speechSynthesis.speak(utterance);
+}
+
+document.getElementById("playButton").addEventListener("click", speakText);
+document.getElementById("pauseButton").addEventListener("click", () => {
+  window.speechSynthesis.pause();
+  statusText.textContent = "Paused.";
+});
+document.getElementById("resumeButton").addEventListener("click", () => {
+  window.speechSynthesis.resume();
+  statusText.textContent = "Resumed.";
+});
+document.getElementById("stopButton").addEventListener("click", () => {
+  window.speechSynthesis.cancel();
+  statusText.textContent = "Stopped.";
+});
+
+speed.addEventListener("input", () => {
+  document.getElementById("speedValue").textContent = Number(speed.value).toFixed(1);
+});
+pitch.addEventListener("input", () => {
+  document.getElementById("pitchValue").textContent = Number(pitch.value).toFixed(1);
+});
+
+if ("speechSynthesis" in window) {
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+} else {
+  statusText.textContent = "Speech is not supported in this browser.";
+}
+</script>
+</body>
+</html>
